@@ -42,6 +42,21 @@ class PaginatedModelsLoader implements ModelsLoader
     {
 
         CountModelsLoader::loadCount($parents, [$this->relation => $this->decorateBuilder]);
+        // If first == 0, do not load the related models, just set empty paginator
+        if ($this->paginationArgs->first === 0) {
+            foreach ($parents as $model) {
+                $model->setRelation(
+                    $this->relation,
+                    new LengthAwarePaginator(
+                        [],
+                        CountModelsLoader::extractCount($model, $this->relation),
+                        1, // page
+                        0  // per page
+                    )
+                );
+            }
+            return;
+        }
 
         $relatedModels = $this->loadRelatedModels($parents);
 
@@ -73,27 +88,25 @@ class PaginatedModelsLoader implements ModelsLoader
                     $shouldSelect = new ReflectionMethod(get_class($relation), 'shouldSelect');
                     $shouldSelect->setAccessible(true);
                     $select = $shouldSelect->invoke($relation, ['*']);
-                    $relationSelected=$relation->getBaseQuery();
-                    $selectedArray=[];
-                    if($relationSelected->columns==null){
-                        $selectedArray=$select;
+                    $relationSelected = $relation->getBaseQuery();
+                    $selectedArray = [];
+                    if ($relationSelected->columns == null) {
+                        $selectedArray = $select;
                     } else {
-                        foreach($select as $column){
-                            if(!in_array($column,$relationSelected->columns)){
-                                $selectedArray[]=$column;
+                        foreach ($select as $column) {
+                            if (!in_array($column, $relationSelected->columns)) {
+                                $selectedArray[] = $column;
                             }
                         }
                     }
                     // @phpstan-ignore-next-line Builder mixin is not understood
                     $relation->addSelect($selectedArray);
-
-
                 }
 
                 $relation->initRelation([$model], $this->relation);
                 //This is for enabling the all models fetching
-                if($this->paginationArgs->first<0){
-                        return $relation;
+                if ($this->paginationArgs->first < 0) {
+                    return $relation;
                 }
 
                 // @phpstan-ignore-next-line Builder mixin is not understood
